@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { detectFileKind, hasFormattedView } from './file-kind';
+import { detectFileKind, hasFormattedView, isPreviewOnlyKind } from './file-kind';
 
 test('detects kinds by extension, falling back to plain text', () => {
   expect(detectFileKind('/notes/todo.MD')).toBe('markdown');
@@ -17,4 +17,10 @@ test('every kind except plain text has a formatted view', () => {
   expect(['markdown', 'json', 'csv', 'yaml', 'xml', 'text'].map((kind) => hasFormattedView(detectFileKind(`x.${kind === 'markdown' ? 'md' : kind}`)))).toEqual([
     true, true, true, true, true, false,
   ]);
+});
+
+test('workbooks are spreadsheets, previewed without a text view', () => {
+  expect(['x.xlsx', 'x.XLS', 'x.ods'].map(detectFileKind)).toEqual(['spreadsheet', 'spreadsheet', 'spreadsheet']);
+  expect(isPreviewOnlyKind('spreadsheet')).toBe(true);
+  expect(hasFormattedView('spreadsheet')).toBe(false);
 });

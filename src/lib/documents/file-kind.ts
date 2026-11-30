@@ -9,12 +9,24 @@ export const FILE_KIND = {
   html: 'html',
   /** Shown read-only; never read or written as text. */
   pdf: 'pdf',
+  /** Excel and other workbooks, shown read-only; never read or written as text. */
+  spreadsheet: 'spreadsheet',
+  /** Word documents, shown read-only; never read or written as text. */
+  wordDocument: 'wordDocument',
 } as const;
 
 export type FileKind = (typeof FILE_KIND)[keyof typeof FILE_KIND];
 
 /** Kinds that have a formatted (rendered) view in addition to the plain editor. */
-export type FormattableKind = Exclude<FileKind, typeof FILE_KIND.text | typeof FILE_KIND.pdf>;
+export type FormattableKind = Exclude<FileKind, typeof FILE_KIND.text | PreviewOnlyKind>;
+
+/** Binary files that are only previewed: they have no text to edit, search or save. */
+const PREVIEW_ONLY_KINDS = [FILE_KIND.pdf, FILE_KIND.spreadsheet, FILE_KIND.wordDocument] as const;
+type PreviewOnlyKind = (typeof PREVIEW_ONLY_KINDS)[number];
+
+export function isPreviewOnlyKind(kind: FileKind): kind is PreviewOnlyKind {
+  return PREVIEW_ONLY_KINDS.some((previewOnlyKind) => previewOnlyKind === kind);
+}
 
 export const VIEW_MODE = {
   formatted: 'formatted',
@@ -48,6 +60,14 @@ const KIND_BY_EXTENSION: Record<string, FileKind> = {
   html: FILE_KIND.html,
   htm: FILE_KIND.html,
   pdf: FILE_KIND.pdf,
+  xlsx: FILE_KIND.spreadsheet,
+  xlsm: FILE_KIND.spreadsheet,
+  xlsb: FILE_KIND.spreadsheet,
+  xls: FILE_KIND.spreadsheet,
+  ods: FILE_KIND.spreadsheet,
+  docx: FILE_KIND.wordDocument,
+  docm: FILE_KIND.wordDocument,
+  dotx: FILE_KIND.wordDocument,
 };
 
 export const FILE_KIND_LABEL: Record<FileKind, string> = {
@@ -60,6 +80,8 @@ export const FILE_KIND_LABEL: Record<FileKind, string> = {
   xml: 'XML',
   html: 'HTML',
   pdf: 'PDF',
+  spreadsheet: 'Spreadsheet',
+  wordDocument: 'Word Document',
 };
 
 export const FILE_KINDS: FileKind[] = Object.values(FILE_KIND);
@@ -100,7 +122,7 @@ export function hasSeparateFormattedView(kind: FileKind): boolean {
 
 /** Whether a kind has a formatted (rendered) view in addition to the plain editor. */
 export function hasFormattedView(kind: FileKind): kind is FormattableKind {
-  return kind !== FILE_KIND.text && kind !== FILE_KIND.pdf;
+  return kind !== FILE_KIND.text && !isPreviewOnlyKind(kind);
 }
 
 /** Whether a kind can be shown in a view mode: plain text is only plain, and only Markdown has side by side. */

@@ -1,15 +1,9 @@
 import { useDocumentStore } from '../../lib/documents/document-store';
-import { localPageUrl, openInDefaultApp, showErrorMessage } from '../../lib/tauri/backend';
+import { openDocumentInDefaultApp } from '../../lib/documents/document-actions';
+import { localPageUrl } from '../../lib/tauri/backend';
 
 // Scripts run, but without `allow-same-origin` the page can't read other local files or reach the app.
 const HTML_SANDBOX = 'allow-scripts allow-forms allow-modals';
-
-async function handleOpenInDefaultApp() {
-  const { path } = useDocumentStore.getState();
-  if (!path) return;
-  const result = await openInDefaultApp(path);
-  if (!result.isOk) await showErrorMessage("Couldn't open the file", result.error);
-}
 
 /** The saved HTML file shown as a (sandboxed) page. It reloads when the file is saved or changes on disk. */
 export function FilePreview() {
@@ -23,7 +17,7 @@ export function FilePreview() {
         <span className="file-preview-note">{isDirty ? 'Showing the last saved version. Save (⌘S) to update.' : ''}</span>
         {path && (
           <div className="toolbar-group">
-            <button onClick={handleOpenInDefaultApp}>Open in Browser</button>
+            <button onClick={openDocumentInDefaultApp}>Open in Browser</button>
           </div>
         )}
       </div>

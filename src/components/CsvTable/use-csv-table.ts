@@ -10,7 +10,6 @@ import {
   moveRows,
   parseClipboardRegion,
   pasteRegion,
-  serializeCsv,
   serializeRegion,
   cellsToHtmlTable,
   regionCells,
@@ -18,10 +17,8 @@ import {
   sortRows,
 } from '../../lib/csv/csv-model';
 import type { CsvDocument, SortDirection } from '../../lib/csv/csv-model';
-import { useCsvDocument } from '../../lib/csv/use-csv-document';
 import { getSelectedColumnRange, getSelectedRowRange, shiftSelection } from '../../lib/csv/table-selection';
 import type { TableSelection } from '../../lib/csv/table-selection';
-import { replaceDocumentText } from '../../lib/editor/editor-session';
 
 export interface EditingCell {
   row: number;
@@ -29,20 +26,19 @@ export interface EditingCell {
   initialValue: string;
 }
 
-/** Writes the edited table back into the document as one undoable change. */
-function commit(csv: CsvDocument) {
-  replaceDocumentText(serializeCsv(csv), 'input.table');
-}
-
-/** Table state (selection, editing) and every table operation. All edits go through the document text. */
-export function useCsvTable(isFirstRowHeader: boolean) {
-  const csv = useCsvDocument();
+/** Table state (selection, editing) and every table operation. Every edit goes through `onChange`; without it the table is read-only. */
+export function useCsvTable(csv: CsvDocument, isFirstRowHeader: boolean, onChange?: (csv: CsvDocument) => void) {
   const [selection, setSelection] = useState<TableSelection>(null);
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
 
   const rowCount = csv.rows.length;
   const columnCount = Math.max(csv.columnCount, 1);
   const firstMovableRow = isFirstRowHeader ? 1 : 0;
+  const isReadOnly = onChange === undefined;
+
+  function commit(next: CsvDocument) {
+    onChange?.(next);
+  }
 
   function moveSelectedRows(offset: number) {
     const range = getSelectedRowRange(selection);
@@ -140,6 +136,7 @@ export function useCsvTable(isFirstRowHeader: boolean) {
 
   return {
     csv,
+    isReadOnly,
     rowCount,
     columnCount,
     selection,

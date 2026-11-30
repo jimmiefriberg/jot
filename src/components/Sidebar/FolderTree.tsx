@@ -26,6 +26,8 @@ const ICON_BY_KIND: Record<FileKind, IconName> = {
   [FILE_KIND.jsonLines]: 'braces',
   [FILE_KIND.html]: 'code',
   [FILE_KIND.pdf]: 'file',
+  [FILE_KIND.spreadsheet]: 'table',
+  [FILE_KIND.wordDocument]: 'fileText',
 };
 
 function indentStyle(depth: number): CSSProperties {

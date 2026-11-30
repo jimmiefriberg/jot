@@ -290,9 +290,10 @@ pub fn open_settings_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()>
 }
 
 /// Every extension Jot has a view for (the same list as `KIND_BY_EXTENSION` in file-kind.ts), plus plain-text ones.
-const OPENABLE_EXTENSIONS: [&str; 25] = [
+const OPENABLE_EXTENSIONS: [&str; 33] = [
     "txt", "text", "log", "md", "markdown", "mdown", "json", "jsonc", "json5", "code-workspace", "jsonl", "ndjson", "csv", "tsv",
-    "yml", "yaml", "xml", "plist", "svg", "xsd", "xsl", "xslt", "html", "htm", "pdf",
+    "yml", "yaml", "xml", "plist", "svg", "xsd", "xsl", "xslt", "html", "htm", "pdf", "xlsx", "xlsm", "xlsb", "xls", "ods",
+    "docx", "docm", "dotx",
 ];
 
 pub fn show_open_dialog<R: Runtime>(app: &AppHandle<R>) {

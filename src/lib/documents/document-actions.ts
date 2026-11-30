@@ -7,6 +7,7 @@ import {
   claimDocumentPath,
   getDocumentContext,
   getFileModifiedTime,
+  openInDefaultApp,
   pickSavePath,
   readTextFile,
   showErrorMessage,
@@ -26,7 +27,7 @@ import { openFolder, renamedPath, revealInSidebar } from '../folders/folder-stor
 import { flushSettings, useSettingsStore } from '../settings/settings-store';
 import type { FileContents, PathRenamed } from '../tauri/backend';
 import { adoptRecoveredDraft, discardDraft } from './draft-autosave';
-import { FILE_KIND, VIEW_MODE, canShowViewMode, detectFileKind, getFileName, hasFormattedView, isFileKind } from './file-kind';
+import { FILE_KIND, VIEW_MODE, canShowViewMode, detectFileKind, getFileName, hasFormattedView, isFileKind, isPreviewOnlyKind } from './file-kind';
 import type { FileKind, ViewMode } from './file-kind';
 import { useDocumentStore } from './document-store';
 import { findMissingFinalNewline, findTrailingWhitespace } from './save-cleanup';
@@ -47,22 +48,30 @@ export function applyDefaultViewMode(): void {
   useDocumentStore.setState({ viewMode: defaultViewModeFor(kind) });
 }
 
+/** Opens the file in the app macOS picks for it: a browser for HTML, Preview for PDF, Excel or Numbers for a spreadsheet. */
+export async function openDocumentInDefaultApp(): Promise<void> {
+  const { path } = useDocumentStore.getState();
+  if (!path) return;
+  const result = await openInDefaultApp(path);
+  if (!result.isOk) await showErrorMessage("Couldn't open the file", result.error);
+}
+
 /** Shows the document as another kind (from the status bar), without renaming the file. */
 export function setDocumentKind(kind: FileKind): void {
   useDocumentStore.setState({ kind, viewMode: defaultViewModeFor(kind) });
 }
 
-/** Reads a file to show. PDFs are only previewed, so their bytes are never read as text, just their modified time. */
+/** Reads a file to show. PDFs and spreadsheets are only previewed, so their bytes are never read as text, just their modified time. */
 async function readDocumentFile(path: string): Promise<Result<FileContents>> {
-  if (detectFileKind(path) !== FILE_KIND.pdf) return readTextFile(path);
+  if (!isPreviewOnlyKind(detectFileKind(path))) return readTextFile(path);
   const modifiedTime = await getFileModifiedTime(path);
   return ok({ contents: '', modifiedTime, hasInvalidUtf8: false });
 }
 
-/** Checked by path as well as kind, so showing a PDF as another kind still never saves over it. */
-function isPdfDocument(): boolean {
+/** Checked by path as well as kind, so showing a PDF or spreadsheet as another kind still never saves over it. */
+function isPreviewOnlyDocument(): boolean {
   const { path, kind } = useDocumentStore.getState();
-  return kind === FILE_KIND.pdf || detectFileKind(path) === FILE_KIND.pdf;
+  return isPreviewOnlyKind(kind) || isPreviewOnlyKind(detectFileKind(path));
 }
 
 /** Puts a freshly read file into the store. A new `documentId` makes the editor and views start over with it. */
@@ -171,8 +180,8 @@ async function hasChangedOnDisk(path: string): Promise<boolean> {
 /** Saves to the current path, or asks for one if the document is untitled. Returns whether it was saved. */
 export async function saveDocument(): Promise<boolean> {
   const { path } = useDocumentStore.getState();
-  // A PDF is only previewed; writing its (empty) text would wipe the file.
-  if (isPdfDocument()) return true;
+  // PDFs and spreadsheets are only previewed; writing their (empty) text would wipe the file.
+  if (isPreviewOnlyDocument()) return true;
   if (!path) return saveDocumentAs();
   if ((await hasChangedOnDisk(path)) && !(await askToOverwriteChangedFile(getFileName(path)))) return false;
   return writeDocumentTo(path);
@@ -180,7 +189,7 @@ export async function saveDocument(): Promise<boolean> {
 
 export async function saveDocumentAs(): Promise<boolean> {
   const { path, kind } = useDocumentStore.getState();
-  if (isPdfDocument()) return false;
+  if (isPreviewOnlyDocument()) return false;
   const suggestedName = path ? getFileName(path) : 'Untitled.txt';
   const newPath = await pickSavePath(suggestedName);
   if (!newPath) return false;

@@ -550,6 +550,11 @@ kbd {
   background: var(--color-surface);
 }
 
+/* Focusable only so the arrow keys reach it; the pages themselves show where you are. */
+.pdf-pages:focus {
+  outline: none;
+}
+
 /* A hidden field that receives keyboard and clipboard events for a formatted view. */
 .hidden-keyboard-field {
   position: fixed;
@@ -560,4 +565,127 @@ kbd {
   opacity: 0;
   pointer-events: none;
   resize: none;
+}
+
+/* Spreadsheet (workbook) view: the sheet's table above, sheet tabs below */
+
+.spreadsheet-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+}
+
+.spreadsheet-sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.spreadsheet-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-subtle-border);
+  font-size: 12px;
+}
+
+.spreadsheet-footer > button {
+  font-size: 12px;
+  padding: 3px 9px;
+}
+
+.spreadsheet-footer .segmented-control {
+  overflow-x: auto;
+  max-width: 70%;
+}
+
+.spreadsheet-footer .segmented-control button {
+  white-space: nowrap;
+}
+
+/* Word documents: white pages, as in Word, on the theme's surface */
+
+.docx-viewer .docx-wrapper {
+  background: var(--color-surface);
+  padding: 24px 24px 30vh;
+}
+
+.docx-viewer .docx-wrapper > section.docx {
+  box-shadow: var(--shadow-raised);
+  margin-bottom: 24px;
+}
+
+/*
+ * Office fonts most documents use, mapped to similar Mac fonts when they aren't installed.
+ * The real font comes first, so a Mac with Office uses it. Bold is listed so it isn't faked.
+ */
+@font-face { font-family: 'Calibri'; src: local('Calibri'), local('Carlito'), local('Helvetica Neue'), local('HelveticaNeue'); }
+@font-face { font-family: 'Calibri'; font-weight: 700; src: local('Calibri Bold'), local('Carlito Bold'), local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'); }
+@font-face { font-family: 'Calibri Light'; src: local('Calibri Light'), local('Helvetica Neue Light'), local('HelveticaNeue-Light'); }
+@font-face { font-family: 'Aptos'; src: local('Aptos'), local('Helvetica Neue'), local('HelveticaNeue'); }
+@font-face { font-family: 'Aptos'; font-weight: 700; src: local('Aptos Bold'), local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'); }
+@font-face { font-family: 'Segoe UI'; src: local('Segoe UI'), local('Helvetica Neue'), local('HelveticaNeue'); }
+@font-face { font-family: 'Segoe UI'; font-weight: 700; src: local('Segoe UI Bold'), local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'); }
+@font-face { font-family: 'Cambria'; src: local('Cambria'), local('Caladea'), local('Georgia'); }
+@font-face { font-family: 'Cambria'; font-weight: 700; src: local('Cambria Bold'), local('Caladea Bold'), local('Georgia Bold'), local('Georgia-Bold'); }
+@font-face { font-family: 'Consolas'; src: local('Consolas'), local('Menlo'), local('Menlo-Regular'); }
+
+.view-toolbar button.is-active {
+  background: var(--color-selection);
+  border-color: var(--color-accent);
+}
+
+/* Search matches in previews (CSS highlights, so the document's own elements stay untouched) */
+
+::highlight(preview-search-match) {
+  background-color: rgb(255 214 0 / 45%);
+}
+
+::highlight(preview-search-current) {
+  background-color: rgb(255 140 0 / 80%);
+}
+
+/* Word markup: commented text, insertions and deletions, as Word colours them */
+
+::highlight(docx-comments) {
+  background-color: rgb(255 196 0 / 30%);
+}
+
+.docx-viewer ins {
+  color: #1a7f37;
+  text-decoration: underline;
+}
+
+.docx-viewer del {
+  color: #c62828;
+  text-decoration: line-through;
+}
+
+.docx-viewer .docx-comment-ref {
+  font-size: 0.8em;
+  padding: 0 2px;
+}
+
+.docx-viewer .docx-comment-popover {
+  color: #1f1f1f;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+.docx-pages.hides-markup del,
+.docx-pages.hides-markup .docx-comment-ref,
+.docx-pages.hides-markup .docx-comment-popover {
+  display: none;
+}
+
+.docx-pages.hides-markup ins {
+  color: inherit;
+  text-decoration: none;
+}
+
+.docx-pages.hides-markup ::highlight(docx-comments) {
+  background-color: transparent;
 }

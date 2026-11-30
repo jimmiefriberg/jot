@@ -6,6 +6,8 @@ mod panes;
 mod recent;
 mod session;
 mod settings;
+mod spreadsheet_layout;
+mod spreadsheets;
 mod tabs;
 mod updates;
 mod windows;
@@ -68,6 +70,7 @@ pub fn run() {
             files::file_modified_time,
             files::save_image,
             files::open_in_default_app,
+            spreadsheets::read_spreadsheet,
             settings::load_settings,
             settings::save_settings,
             menu::get_menu_commands,

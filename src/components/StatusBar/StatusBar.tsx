@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { ChangeEvent } from 'react';
 
-import { FILE_KIND, FILE_KINDS, FILE_KIND_LABEL, VIEW_MODE, hasFormattedView, isFileKind } from '../../lib/documents/file-kind';
+import { FILE_KIND, FILE_KINDS, FILE_KIND_LABEL, VIEW_MODE, hasFormattedView, isFileKind, isPreviewOnlyKind } from '../../lib/documents/file-kind';
 import { setDocumentKind } from '../../lib/documents/document-actions';
 import { setViewMode, useDocumentStore, useShowsSeparateFormattedView } from '../../lib/documents/document-store';
 import { useCsvDocument } from '../../lib/csv/use-csv-document';
@@ -13,7 +13,7 @@ import { resetZoom, useWindowViewStore, useZoomedFontSize } from '../../lib/wind
 import { Icon } from '../Icon/Icon';
 
 // A text document can be shown as any kind except PDF, which needs the file's own bytes.
-const TEXT_KINDS = FILE_KINDS.filter((fileKind) => fileKind !== FILE_KIND.pdf);
+const TEXT_KINDS = FILE_KINDS.filter((fileKind) => !isPreviewOnlyKind(fileKind));
 
 const WORD_COUNT_LIMIT = 2_000_000;
 
@@ -106,8 +106,8 @@ export function StatusBar() {
   const isSidebarVisible = useSidebarStore((state) => state.isVisible);
   const sidebarPanel = useSidebarStore((state) => state.panel);
   const isPlain = viewMode === VIEW_MODE.plain;
-  const isPdf = kind === FILE_KIND.pdf;
-  const isEditorVisible = !useShowsSeparateFormattedView() && !isPdf;
+  const isPreviewOnly = isPreviewOnlyKind(kind);
+  const isEditorVisible = !useShowsSeparateFormattedView() && !isPreviewOnly;
   const isMarkdown = kind === FILE_KIND.markdown;
   const isOutlineVisible = isSidebarVisible && sidebarPanel === SIDEBAR_PANEL.outline && isMarkdown;
   const isFilesVisible = isSidebarVisible && hasFolder && !isOutlineVisible;
@@ -125,7 +125,7 @@ export function StatusBar() {
             <Icon name="sidebar" size={14} />
           </button>
         )}
-        {isPdf ? (
+        {isPreviewOnly ? (
           <span>{FILE_KIND_LABEL[kind]}</span>
         ) : (
           <label className="status-kind" title="Show this document as another kind">
@@ -151,7 +151,7 @@ export function StatusBar() {
           </span>
         )}
         <ZoomBadge />
-        {!isPdf && <span title="Line endings">{lineSeparator === '\r\n' ? 'CRLF' : 'LF'}</span>}
+        {!isPreviewOnly && <span title="Line endings">{lineSeparator === '\r\n' ? 'CRLF' : 'LF'}</span>}
         {isMarkdown && (
           <button
             className={`status-icon-button${isOutlineVisible ? ' is-active' : ''}`}

@@ -172,3 +172,31 @@
   background: var(--color-hover);
   color: var(--color-foreground);
 }
+
+/* Workbooks: compact, Excel-sized rows; text stays on one line unless the cell wraps */
+
+.csv-table.is-workbook {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.csv-table.is-workbook td {
+  padding: 1px 5px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.csv-table.is-workbook td.wraps-text {
+  white-space: pre-wrap;
+}
+
+/* A merged block spanning rows reads as one cell. */
+.csv-table.is-workbook td.continues-below {
+  border-bottom-color: transparent;
+}
+
+.csv-table.is-workbook .csv-row-number {
+  vertical-align: middle;
+}

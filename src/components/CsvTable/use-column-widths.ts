@@ -9,6 +9,11 @@ function storageKey(path: string | null): string | null {
   return path ? `${STORAGE_KEY_PREFIX}${path}` : null;
 }
 
+/** Each sheet of a workbook keeps its own widths. */
+function tablePath(path: string | null, sheetName: string | undefined): string | null {
+  return path && sheetName !== undefined ? `${path}#${sheetName}` : path;
+}
+
 function readStoredWidths(path: string | null): number[] {
   const key = storageKey(path);
   if (!key) return [];
@@ -30,18 +35,25 @@ function storeWidths(path: string | null, widths: number[]) {
   }
 }
 
-/** Column widths of the table, remembered per file. */
-export function useColumnWidths() {
-  const path = useDocumentStore((state) => state.path);
+/**
+ * Column widths of the table, remembered per file (and per sheet of a workbook).
+ * Columns never resized use `fileWidths` (a workbook's own widths), or the default.
+ */
+export function useColumnWidths(sheetName?: string, fileWidths: number[] = []) {
+  const path = tablePath(useDocumentStore((state) => state.path), sheetName);
   const [columnWidths, setColumnWidths] = useState<number[]>(() => readStoredWidths(path));
 
+  function getUnchangedWidth(columnIndex: number): number {
+    return fileWidths[columnIndex] ?? DEFAULT_COLUMN_WIDTH;
+  }
+
   function getColumnWidth(columnIndex: number): number {
-    return columnWidths[columnIndex] ?? DEFAULT_COLUMN_WIDTH;
+    return columnWidths[columnIndex] ?? getUnchangedWidth(columnIndex);
   }
 
   function setColumnWidth(columnIndex: number, width: number) {
     setColumnWidths((current) => {
-      const next = Array.from({ length: Math.max(current.length, columnIndex + 1) }, (_, index) => current[index] ?? DEFAULT_COLUMN_WIDTH);
+      const next = Array.from({ length: Math.max(current.length, columnIndex + 1) }, (_, index) => current[index] ?? getUnchangedWidth(index));
       next[columnIndex] = Math.round(width);
       storeWidths(path, next);
       return next;

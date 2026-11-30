@@ -98,6 +98,30 @@
       },
       {
         "ext": [
+          "xlsx",
+          "xlsm",
+          "xlsb",
+          "xls",
+          "ods"
+        ],
+        "name": "Spreadsheet",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      },
+      {
+        "ext": [
+          "docx",
+          "docm",
+          "dotx"
+        ],
+        "name": "Word Document",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      {
+        "ext": [
           "csv",
           "tsv"
         ],

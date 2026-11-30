@@ -149,15 +149,15 @@ pub fn save_image(request: Request<'_>) -> Result<(), String> {
     write_atomically(&path, bytes)
 }
 
-/// Kinds the preview can hand on to their default app: HTML (usually a browser) and PDF.
-const DEFAULT_APP_EXTENSIONS: [&str; 3] = ["html", "htm", "pdf"];
+/// Kinds the preview can hand on to their default app: HTML (usually a browser), PDF, spreadsheets and Word documents.
+const DEFAULT_APP_EXTENSIONS: [&str; 11] = ["html", "htm", "pdf", "xlsx", "xlsm", "xlsb", "xls", "ods", "docx", "docm", "dotx"];
 
-/// Opens an HTML or PDF file in its default app (a web browser for HTML).
+/// Opens an HTML, PDF, spreadsheet or Word file in its default app (a web browser for HTML).
 #[tauri::command]
 pub fn open_in_default_app(app: AppHandle, path: String) -> Result<(), String> {
     let extension = Path::new(&path).extension().and_then(|extension| extension.to_str()).unwrap_or("").to_lowercase();
     if !DEFAULT_APP_EXTENSIONS.contains(&extension.as_str()) {
-        return Err("Only HTML and PDF files open in another app from here.".into());
+        return Err("Only HTML, PDF, spreadsheet and Word files open in another app from here.".into());
     }
     app.opener().open_path(path, None::<&str>).map_err(|error| error.to_string())
 }

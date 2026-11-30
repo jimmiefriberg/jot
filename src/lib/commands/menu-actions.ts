@@ -1,7 +1,7 @@
 import { selectAll as selectAllText } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 
-import { FILE_KIND, VIEW_MODE, hasSeparateFormattedView } from '../documents/file-kind';
+import { FILE_KIND, VIEW_MODE, hasSeparateFormattedView, isPreviewOnlyKind } from '../documents/file-kind';
 import type { FileKind } from '../documents/file-kind';
 import { revertDocument, saveDocument, saveDocumentAs } from '../documents/document-actions';
 import { setViewMode, toggleSideBySide, toggleViewMode, useDocumentStore } from '../documents/document-store';
@@ -120,8 +120,8 @@ function runInPlainView(actionId: string) {
 
 /** Routes a native menu action to the document, the active formatted view, or the plain editor. */
 export async function handleMenuAction(actionId: string): Promise<void> {
-  // The PDF view zooms its pages itself (⌘+ / ⌘−) instead of the whole window.
-  if (useDocumentStore.getState().kind === FILE_KIND.pdf && runViewCommand(actionId)) return;
+  // Preview-only views handle their own commands first: the PDF view zooms its pages (⌘+ / ⌘−) instead of the whole window.
+  if (isPreviewOnlyKind(useDocumentStore.getState().kind) && runViewCommand(actionId)) return;
   const documentCommand = DOCUMENT_COMMANDS[actionId];
   if (documentCommand) {
     await documentCommand();
@@ -129,8 +129,8 @@ export async function handleMenuAction(actionId: string): Promise<void> {
   }
 
   const { viewMode, kind } = useDocumentStore.getState();
-  // A PDF has no text to edit, search or format.
-  if (kind === FILE_KIND.pdf) return;
+  // A PDF or spreadsheet has no text to edit, search or format.
+  if (isPreviewOnlyKind(kind)) return;
   const showsSeparateView = viewMode === VIEW_MODE.formatted && hasSeparateFormattedView(kind);
   if (!showsSeparateView) {
     runEditorCommand(actionId);

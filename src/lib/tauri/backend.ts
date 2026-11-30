@@ -13,7 +13,9 @@ import {
   BROWSER_SAMPLE_MENU_COMMANDS,
   getBrowserSampleDirectory,
   getBrowserSampleDocument,
+  getBrowserSampleFileUrl,
   getBrowserSampleFiles,
+  getBrowserSampleSheets,
 } from './browser-samples';
 
 export interface FileContents {
@@ -37,6 +39,45 @@ export interface DocumentContext {
   /** The folder in this window's sidebar, if any. */
   folderPath: string | null;
   startingText: StartingText | null;
+}
+
+/** The parts of an Excel cell style the table draws. Colours are CSS hex colours. */
+export interface CellStyle {
+  isBold: boolean;
+  isItalic: boolean;
+  isUnderlined: boolean;
+  isStruckThrough: boolean;
+  wrapsText: boolean;
+  color: string | null;
+  background: string | null;
+  horizontalAlign: 'left' | 'center' | 'right' | 'justify' | null;
+  verticalAlign: 'top' | 'middle' | null;
+}
+
+/** A block of merged cells, inclusive and zero-indexed. */
+export interface Merge {
+  firstRow: number;
+  firstColumn: number;
+  lastRow: number;
+  lastColumn: number;
+}
+
+/** How a sheet looks: cell styles, merged cells, and column widths and row heights in pixels. */
+export interface SheetFormatting {
+  /** The distinct cell styles. Index 0 is the plain style. */
+  styles: CellStyle[];
+  /** For each row, the style index of each cell. Plain cells at the end of a row are left out. */
+  styleIds: number[][];
+  merges: Merge[];
+  columnWidths: number[];
+  rowHeights: number[];
+}
+
+/** One sheet of a workbook: every cell as the text it shows, and how it looks. */
+export interface Sheet {
+  name: string;
+  rows: string[][];
+  formatting: SheetFormatting;
 }
 
 export interface DirectoryEntry {
@@ -122,6 +163,12 @@ export async function readTextFile(path: string): Promise<Result<FileContents>> 
     return ok({ contents: sample, modifiedTime: null, hasInvalidUtf8: false });
   }
   return invokeSafely<FileContents>('read_text_file', { path });
+}
+
+/** Reads every sheet of a workbook (.xlsx, .xls, .ods, …). Formulas show their last calculated value. */
+export async function readSpreadsheet(path: string): Promise<Result<Sheet[]>> {
+  if (!isRunningInTauri) return ok(getBrowserSampleSheets());
+  return invokeSafely<Sheet[]>('read_spreadsheet', { path });
 }
 
 /** Saves atomically and returns the file's new modified time. */
@@ -492,5 +539,5 @@ export function localPageUrl(path: string): string {
 
 /** Turns a local file path into a URL the web view is allowed to load (for Markdown images). */
 export function localFileUrl(path: string): string {
-  return isRunningInTauri ? convertFileSrc(path) : path;
+  return isRunningInTauri ? convertFileSrc(path) : getBrowserSampleFileUrl(path);
 }

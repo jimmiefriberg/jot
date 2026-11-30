@@ -4,23 +4,18 @@ import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import type { EventBus, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 
 import { loadPdfViewer } from '../../lib/pdf/load-pdf-viewer';
-import { openExternalLink } from '../../lib/tauri/backend';
+import type { MatchCount } from '../../lib/search/text-matches';
+import { openClickedWebLink } from '../../lib/links/open-clicked-web-link';
 
 // Fits the page width, or the whole page when it's a wide slide.
 const DEFAULT_SCALE = 'auto';
 // How strongly a trackpad pinch (a ⌃-wheel event) zooms.
 const PINCH_SENSITIVITY = 100;
 
-/** Which match is selected (1-based) out of how many; 0 of 0 when nothing matches. */
-export interface PdfMatchCount {
-  current: number;
-  total: number;
-}
-
 export interface PdfViewerControls {
   zoomPercent: number | null;
   errorMessage: string | null;
-  matchCount: PdfMatchCount | null;
+  matchCount: MatchCount | null;
   /** Searches for `query` (highlighting every match); `isAgain` steps to the next or previous match of the same text. */
   findText: (query: string, isBackward: boolean, isAgain: boolean) => void;
   zoomIn: () => void;
@@ -32,7 +27,7 @@ export interface PdfViewerControls {
 export function usePdfViewer(containerRef: RefObject<HTMLDivElement | null>, url: string): PdfViewerControls {
   const viewerRef = useRef<PDFViewer | null>(null);
   const eventBusRef = useRef<EventBus | null>(null);
-  const [matchCount, setMatchCount] = useState<PdfMatchCount | null>(null);
+  const [matchCount, setMatchCount] = useState<MatchCount | null>(null);
   const [zoomPercent, setZoomPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -48,13 +43,13 @@ export function usePdfViewer(containerRef: RefObject<HTMLDivElement | null>, url
       viewerRef.current?.updateScale({ scaleFactor: Math.exp(-event.deltaY / PINCH_SENSITIVITY), origin: [event.clientX, event.clientY] });
     }
 
-    // Web links open in the browser instead of replacing the app; links within the PDF are handled by pdf.js.
-    function handleClick(event: MouseEvent) {
-      if (!(event.target instanceof Element)) return;
-      const href = event.target.closest('a[href]')?.getAttribute('href');
-      if (!href || href.startsWith('#')) return;
+    // ← / → step a page back or forward; ↑ / ↓ keep scrolling the pages.
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key === 'ArrowLeft') viewerRef.current?.previousPage();
+      else if (event.key === 'ArrowRight') viewerRef.current?.nextPage();
+      else return;
       event.preventDefault();
-      void openExternalLink(href);
     }
 
     async function showDocument(element: HTMLDivElement) {
@@ -67,13 +62,15 @@ export function usePdfViewer(containerRef: RefObject<HTMLDivElement | null>, url
       linkService.setViewer(pdfViewer);
       viewerRef.current = pdfViewer;
       eventBusRef.current = eventBus;
-      function showMatchCount({ matchesCount }: { matchesCount: PdfMatchCount }) {
+      function showMatchCount({ matchesCount }: { matchesCount: MatchCount }) {
         setMatchCount(matchesCount);
       }
       eventBus.on('updatefindmatchescount', showMatchCount);
       eventBus.on('updatefindcontrolstate', showMatchCount);
       eventBus.on('pagesinit', function fitPages() {
         pdfViewer.currentScaleValue = DEFAULT_SCALE;
+        // Focused, so the arrow keys work straight away.
+        element.focus({ preventScroll: true });
       });
       eventBus.on('scalechanging', function showScale({ scale }: { scale: number }) {
         setZoomPercent(Math.round(scale * 100));
@@ -86,14 +83,16 @@ export function usePdfViewer(containerRef: RefObject<HTMLDivElement | null>, url
     }
 
     container.addEventListener('wheel', handleWheel, { passive: false });
-    container.addEventListener('click', handleClick);
+    container.addEventListener('click', openClickedWebLink);
+    container.addEventListener('keydown', handleKeyDown);
     showDocument(container).catch(function showError(error: unknown) {
       if (!isCancelled) setErrorMessage(error instanceof Error ? error.message : String(error));
     });
     return function cleanUpViewer() {
       isCancelled = true;
       container.removeEventListener('wheel', handleWheel);
-      container.removeEventListener('click', handleClick);
+      container.removeEventListener('click', openClickedWebLink);
+      container.removeEventListener('keydown', handleKeyDown);
       viewerRef.current = null;
       eventBusRef.current = null;
       void loadingTask?.destroy();

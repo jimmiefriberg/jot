@@ -19,6 +19,8 @@
 | CSV, TSV | A spreadsheet-style table: resize, sort, filter and edit cells, even with 100,000 rows. |
 | HTML | A preview of the page, for saved AI artifacts, with **Open in Browser**. |
 | PDF | A preview with search (⌘F) and zoom. Never edited. |
+| Spreadsheets (`.xlsx`, `.xls`, `.ods`) | Each sheet as a table with the file's formatting, which you can filter and copy from. Never edited. |
+| Word documents (`.docx`) | A preview of the pages. Never edited. |
 | Anything else | Plain text, with syntax highlighting where it helps. |
 
 ## Highlights

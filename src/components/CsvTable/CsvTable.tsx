@@ -2,10 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent, MouseEvent } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-import { SORT_DIRECTION, columnLabel, detectNumericColumns, filterRowIndexes } from '../../lib/csv/csv-model';
+import { SORT_DIRECTION, columnLabel, detectNumericColumns, filterRowIndexes, serializeCsv } from '../../lib/csv/csv-model';
+import type { CsvDocument } from '../../lib/csv/csv-model';
+import { useCsvDocument } from '../../lib/csv/use-csv-document';
 import { getSelectedColumnRange, isColumnHeaderSelected, isRowHeaderSelected } from '../../lib/csv/table-selection';
 import type { TableSelection } from '../../lib/csv/table-selection';
 import { useViewCommands } from '../../lib/commands/use-view-commands';
+import { replaceDocumentText } from '../../lib/editor/editor-session';
+import type { SheetLayout } from '../../lib/spreadsheet/sheet-layout';
 import { useSettingsStore } from '../../lib/settings/settings-store';
 import { Icon } from '../Icon/Icon';
 import { CellEditor } from './CellEditor';
@@ -26,6 +30,9 @@ const ROW_NUMBER_DIGIT_WIDTH = 7;
 const ROW_NUMBER_PADDING = 20;
 // A one-line row; rows with wrapped text are measured once they're drawn.
 const ESTIMATED_ROW_HEIGHT = 33;
+// Excel's default row height (15 points).
+const ESTIMATED_WORKBOOK_ROW_HEIGHT = 20;
+const NO_COLUMNS = new Set<number>();
 // Rows drawn beyond the visible ones, so fast scrolling doesn't show gaps.
 const OVERSCAN_ROWS = 12;
 
@@ -41,12 +48,34 @@ function readIndex(element: Element | null, attribute: string): number | null {
   return value === null || value === undefined ? null : Number(value);
 }
 
+/** Writes the edited table back into the document as one undoable change. */
+function commitToDocument(csv: CsvDocument) {
+  replaceDocumentText(serializeCsv(csv), 'input.table');
+}
+
+/** The CSV document as an editable table. */
+export function CsvDocumentTable() {
+  const csv = useCsvDocument();
+  return <CsvTable csv={csv} onChange={commitToDocument} />;
+}
+
+interface CsvTableProps {
+  csv: CsvDocument;
+  /** Receives every edit. Without it the table is read-only: select, copy and filter only. */
+  onChange?: (csv: CsvDocument) => void;
+  /** The workbook sheet shown, so each sheet remembers its own column widths. */
+  sheetName?: string;
+  /** A workbook sheet's look: column widths, row heights, cell styles and merged cells. */
+  sheetLayout?: SheetLayout;
+}
+
 /** Simple CSV table: resizable columns, wrapped cells, row/column selection, ⌥+arrow moves, sorting and a filter. */
-export function CsvTable() {
-  const isFirstRowHeader = useSettingsStore((state) => state.settings.csvFirstRowIsHeader);
-  const table = useCsvTable(isFirstRowHeader);
-  const { csv, rowCount, columnCount, selection, setSelection, editingCell, setEditingCell } = table;
-  const { getColumnWidth, setColumnWidth } = useColumnWidths();
+export function CsvTable({ csv, onChange, sheetName, sheetLayout }: CsvTableProps) {
+  // A workbook shows its rows as the file styles them, so the CSV header row setting doesn't apply.
+  const isFirstRowHeader = useSettingsStore((state) => state.settings.csvFirstRowIsHeader) && !sheetLayout;
+  const table = useCsvTable(csv, isFirstRowHeader, onChange);
+  const { rowCount, columnCount, selection, setSelection, editingCell, setEditingCell, isReadOnly } = table;
+  const { getColumnWidth, setColumnWidth } = useColumnWidths(sheetName, sheetLayout?.columnWidths);
   const [filterQuery, setFilterQuery] = useState('');
   const sinkRef = useRef<HTMLTextAreaElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
@@ -57,7 +86,8 @@ export function CsvTable() {
   const firstBodyRow = hasHeaderRow ? 1 : 0;
   // Both walk every row, so they're only redone when the table or the filter changes.
   const matchingRowIndexes = useMemo(() => filterRowIndexes(csv, filterQuery, firstBodyRow), [csv, filterQuery, firstBodyRow]);
-  const numericColumns = useMemo(() => detectNumericColumns(csv, firstBodyRow), [csv, firstBodyRow]);
+  // A workbook's cell styles already align its numbers.
+  const numericColumns = useMemo(() => (sheetLayout ? NO_COLUMNS : detectNumericColumns(csv, firstBodyRow)), [csv, firstBodyRow, sheetLayout]);
   const bodyRowCount = rowCount - firstBodyRow;
   const isFiltering = filterQuery.trim().length > 0;
   const selectedColumn = getSelectedColumnRange(selection)?.start ?? null;
@@ -66,7 +96,7 @@ export function CsvTable() {
   const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
     count: matchingRowIndexes.length,
     getScrollElement: getViewElement,
-    estimateSize: estimateRowHeight,
+    estimateSize: sheetLayout ? estimateWorkbookRowHeight : estimateRowHeight,
     overscan: OVERSCAN_ROWS,
   });
   const selectedRow = getFocusedRow(selection);
@@ -129,7 +159,13 @@ export function CsvTable() {
     if (rowCount > 0) setSelection({ kind: 'rows', anchor: rowCount - 1, focus: 0 });
   }
 
-  useViewCommands({
+  const readOnlyCommands = {
+    'table.filter': focusFilter,
+    'edit.find': focusFilter,
+    'edit.selectAll': selectAllRows,
+  };
+  useViewCommands(isReadOnly ? readOnlyCommands : {
+    ...readOnlyCommands,
     'selection.moveLineUp': moveRowsUp,
     'selection.moveLineDown': moveRowsDown,
     'selection.insertLineAbove': insertRowAbove,
@@ -145,9 +181,6 @@ export function CsvTable() {
     'table.moveColumnRight': moveColumnsRight,
     'table.sortAscending': sortAscending,
     'table.sortDescending': sortDescending,
-    'table.filter': focusFilter,
-    'edit.find': focusFilter,
-    'edit.selectAll': selectAllRows,
   });
 
   function handleAutoFit(columnIndex: number) {
@@ -174,6 +207,7 @@ export function CsvTable() {
   }
 
   function startEditing(row: number, column: number, initialValue?: string) {
+    if (isReadOnly) return;
     setSelection({ kind: 'cell', row, column });
     setEditingCell({ row, column, initialValue: initialValue ?? csv.rows[row]?.[column] ?? '' });
   }
@@ -248,7 +282,7 @@ export function CsvTable() {
     if (event.metaKey || event.ctrlKey) return;
     const { key } = event;
 
-    if (event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    if (event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight') && !isReadOnly) {
       event.preventDefault();
       if (key === 'ArrowLeft') moveColumnsLeft();
       else moveColumnsRight();
@@ -274,7 +308,7 @@ export function CsvTable() {
       setSelection(null);
       return;
     }
-    if (key === 'Backspace' || key === 'Delete') {
+    if ((key === 'Backspace' || key === 'Delete') && !isReadOnly) {
       event.preventDefault();
       table.removeSelection();
       return;
@@ -294,12 +328,12 @@ export function CsvTable() {
 
   function handleCut(event: ClipboardEvent<HTMLTextAreaElement>) {
     event.preventDefault();
-    if (table.copySelection(event.clipboardData)) table.removeSelection();
+    if (table.copySelection(event.clipboardData) && !isReadOnly) table.removeSelection();
   }
 
   function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     event.preventDefault();
-    table.pasteText(event.clipboardData.getData('text/plain'));
+    if (!isReadOnly) table.pasteText(event.clipboardData.getData('text/plain'));
   }
 
   /** The "+" under the table: adds a row at the end and starts editing its first cell. */
@@ -344,6 +378,7 @@ export function CsvTable() {
         numericColumns={numericColumns}
         virtualIndex={virtualIndex}
         measureRef={virtualIndex === undefined ? undefined : rowVirtualizer.measureElement}
+        layout={sheetLayout?.getRowLayout(rowIndex, columnCount)}
         editor={
           isEditingRow ? (
             <CellEditor initialValue={editingCell.initialValue} onCommit={handleCommitCell} onCancel={handleCancelEdit} />
@@ -394,6 +429,7 @@ export function CsvTable() {
             </span>
           )}
         </div>
+        {!isReadOnly && (
         <div className="toolbar-group">
           <button
             className="icon-button"
@@ -414,16 +450,17 @@ export function CsvTable() {
             <Icon name="sortDescending" />
           </button>
         </div>
+        )}
       </div>
       {rowCount === 0 ? (
         <div className="empty-state">
           <p>This table is empty.</p>
-          <button onClick={insertRowBelow}>Add row</button>
+          {!isReadOnly && <button onClick={insertRowBelow}>Add row</button>}
         </div>
       ) : (
         <table
           ref={tableRef}
-          className="csv-table"
+          className={sheetLayout ? 'csv-table is-workbook' : 'csv-table'}
           style={{ width: tableWidth }}
           onMouseDown={handleTableMouseDown}
           onClick={handleTableClick}
@@ -464,7 +501,7 @@ export function CsvTable() {
         </table>
       )}
       {isFiltering && matchingRowIndexes.length === 0 && rowCount > 0 && <p className="empty-state">No rows match “{filterQuery}”.</p>}
-      {rowCount > 0 && (
+      {rowCount > 0 && !isReadOnly && (
         <button className="csv-add-row" style={{ width: tableWidth }} onClick={handleAddRow} title="Add a row at the end">
           <Icon name="plus" size={14} />
           Add row
@@ -483,6 +520,10 @@ function getFocusedRow(selection: TableSelection): number | null {
 
 function estimateRowHeight() {
   return ESTIMATED_ROW_HEIGHT;
+}
+
+function estimateWorkbookRowHeight() {
+  return ESTIMATED_WORKBOOK_ROW_HEIGHT;
 }
 
 function ignoreChange() {
