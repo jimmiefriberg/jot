@@ -2071,7 +2071,7 @@ dependencies = [
 
 [[package]]
 name = "jot"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "calamine",
  "objc2-app-kit",
